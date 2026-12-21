@@ -43,6 +43,9 @@ import de.mm20.launcher2.services.widgets.widgetsServiceModule
 import de.mm20.launcher2.themes.themesModule
 import de.mm20.launcher2.weather.weatherModule
 import kotlinx.coroutines.*
+import de.mm20.launcher2.icons.IconService
+import de.mm20.launcher2.ui.launcher.search.ListItemViewModels
+import org.koin.android.ext.android.get
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
 import org.koin.core.context.startKoin
@@ -103,6 +106,18 @@ class LauncherApplication : Application(), CoroutineScope, ImageLoaderFactory {
                     feedModule,
                 )
             )
+        }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        // Android is short of memory: let go of the icons and list items that aren't on screen
+        // (~20 MB after browsing the app list) rather than have them swapped out, or the launcher
+        // killed by the idle maintenance at night. Not on UI_HIDDEN: that comes every time the
+        // launcher is left, and the app list would load its icons again each time
+        if (level == TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_BACKGROUND) {
+            ListItemViewModels.trim()
+            get<IconService>().trimCache()
         }
     }
 

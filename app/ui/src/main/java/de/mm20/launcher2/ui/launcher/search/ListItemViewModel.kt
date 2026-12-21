@@ -2,6 +2,7 @@ package de.mm20.launcher2.ui.launcher.search
 
 import android.util.LruCache
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.CoroutineScope
@@ -29,6 +30,16 @@ class ListItemViewModelStore() {
     fun clear() {
         cache.evictAll()
     }
+
+    /**
+     * Drops the view models that no composition uses (items not on screen): each one keeps the
+     * icon of its item, about 20 MB after browsing the whole app list. Main thread only.
+     */
+    fun trim() {
+        for ((key, viewModel) in cache.snapshot()) {
+            if (viewModel.users == 0) cache.remove(key)
+        }
+    }
 }
 
 private class ViewModelCache: LruCache<String, ListItemViewModel>(500) {
@@ -48,6 +59,12 @@ private class ViewModelCache: LruCache<String, ListItemViewModel>(500) {
  * This is useful for view models that are not tied to a lifecycle, e.g. for list items.
  */
 open class ListItemViewModel {
+    /**
+     * How many compositions use this view model, only unused ones are trimmed. Main thread only.
+     */
+    @PublishedApi
+    internal var users = 0
+
     val viewModelScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     fun clear() {
         viewModelScope.coroutineContext.cancel()
@@ -58,12 +75,22 @@ open class ListItemViewModel {
     }
 }
 
-val LocalListItemViewModelStore = staticCompositionLocalOf { ListItemViewModelStore() }
+/**
+ * The one store of the app, trimmed when Android is short of memory.
+ */
+val ListItemViewModels = ListItemViewModelStore()
+
+val LocalListItemViewModelStore = staticCompositionLocalOf { ListItemViewModels }
 
 @Composable
 inline fun <reified T: ListItemViewModel>listItemViewModel(key: String): T {
     val store = LocalListItemViewModelStore.current
-    return remember(key) {
-        store[key]
+    val viewModel = remember(key) {
+        store.get<T>(key)
     }
+    DisposableEffect(viewModel) {
+        viewModel.users++
+        onDispose { viewModel.users-- }
+    }
+    return viewModel
 }

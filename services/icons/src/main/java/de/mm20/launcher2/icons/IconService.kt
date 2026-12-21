@@ -147,6 +147,13 @@ class IconService(
         }
     }
 
+    /**
+     * Forgets the cached icons: those on screen are kept by their items.
+     */
+    fun trimCache() {
+        cache.evictAll()
+    }
+
     fun getCustomIcon(searchable: SavableSearchable) : Flow<CustomIcon?> {
         return customAttributesRepository.getCustomIcon(searchable)
     }
