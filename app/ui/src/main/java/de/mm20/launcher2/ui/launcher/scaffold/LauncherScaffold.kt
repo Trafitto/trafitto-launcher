@@ -73,6 +73,7 @@ import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -1585,6 +1586,9 @@ private fun SecondaryPage(
         modifier = Modifier
             .fillMaxSize()
             .offset { IntOffset(x = state.size.width.toInt(), y = 0) }
+            // Composed but never drawn: the window is recorded again from scratch every time the
+            // launcher comes back on screen, and these pages were recorded with it
+            .drawWithContent { }
     ) {
         for ((k, v) in composables) {
             if (k == component) continue
